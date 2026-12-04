@@ -1,0 +1,56 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orders
+  annotations:
+    kubernetes.io/change-cause: "initial release 1.0.0"
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels: {app: orders}
+  template:
+    metadata:
+      labels: {app: orders, tier: app}
+    spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: {app: orders}
+      containers:
+        - name: orders
+          image: sre-lab/shop:1.0.0
+          imagePullPolicy: Never
+          args: ["orders"]
+          ports:
+            - {name: http, containerPort: 8080}
+          env:
+            - {name: APP_VERSION, value: "1.0.0"}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://jaeger.monitoring:4318"}
+            - name: SHOP_DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: shop-db, key: password}}
+            - {name: DATABASE_URL, value: "postgresql://shop:$(SHOP_DB_PASSWORD)@postgres:5432/shop"}
+          resources:
+            requests: {cpu: 50m, memory: 96Mi}
+            limits: {cpu: 300m, memory: 256Mi}
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 1
+            failureThreshold: 2
+          livenessProbe:  # checks the DB: deliberate anti-pattern, see docs/adr/0004
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 1
+            failureThreshold: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: orders
+spec:
+  selector: {app: orders}
+  ports:
+    - {name: http, port: 8080, targetPort: http}

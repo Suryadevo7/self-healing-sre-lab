@@ -1,0 +1,54 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cart
+  annotations:
+    kubernetes.io/change-cause: "initial release 1.0.0"
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels: {app: cart}
+  template:
+    metadata:
+      labels: {app: cart, tier: app}
+    spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: {app: cart}
+      containers:
+        - name: cart
+          image: sre-lab/shop:1.0.0
+          imagePullPolicy: Never
+          args: ["cart"]
+          ports:
+            - {name: http, containerPort: 8080}
+          env:
+            - {name: APP_VERSION, value: "1.0.0"}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://jaeger.monitoring:4318"}
+            - {name: REDIS_URL, value: "redis://redis:6379/0"}
+          resources:
+            requests: {cpu: 50m, memory: 96Mi}
+            limits: {cpu: 300m, memory: 256Mi}
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 1
+            failureThreshold: 2
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cart
+spec:
+  selector: {app: cart}
+  ports:
+    - {name: http, port: 8080, targetPort: http}

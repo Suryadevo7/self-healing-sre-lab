@@ -1,0 +1,32 @@
+# Scrape every shop pod that exposes a port named http (app metrics) or metrics (exporters).
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: shop
+spec:
+  selector:
+    matchLabels: {app.kubernetes.io/part-of: shop}
+  podMetricsEndpoints:
+    - port: http
+      path: /metrics
+      interval: 10s
+    - port: metrics
+      path: /metrics
+      interval: 10s
+      relabelings:
+        - sourceLabels: [__meta_kubernetes_pod_label_redis_instance]
+          targetLabel: redis_instance
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: shop
+spec:
+  rules:
+    - host: shop.localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: {name: frontend, port: {number: 8080}}

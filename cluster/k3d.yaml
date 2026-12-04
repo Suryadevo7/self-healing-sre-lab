@@ -1,0 +1,24 @@
+# k3d cluster: 1 server + 2 agents so "cordon bad node" has somewhere to move pods.
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: sre-lab
+servers: 1
+agents: 2
+image: rancher/k3s:v1.31.4-k3s1
+ports:
+  - port: 8080:80          # Traefik ingress: http://<app>.localhost:8080
+    nodeFilters: [loadbalancer]
+options:
+  k3d:
+    wait: true
+    timeout: "180s"
+  k3s:
+    extraArgs:
+      - arg: --kubelet-arg=image-gc-high-threshold=95
+        nodeFilters: ["server:*", "agent:*"]
+      - arg: --kubelet-arg=eviction-hard=imagefs.available<1%,nodefs.available<1%
+        nodeFilters: ["server:*", "agent:*"]
+  kubeconfig:
+    updateDefaultKubeconfig: true
+    switchCurrentContext: true

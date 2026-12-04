@@ -1,0 +1,26 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: loadgen
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: loadgen}
+  template:
+    metadata:
+      labels: {app: loadgen, tier: tooling}
+    spec:
+      containers:
+        - name: loadgen
+          image: sre-lab/shop:1.0.0
+          imagePullPolicy: Never
+          args: ["loadgen"]
+          env:
+            - {name: TARGET_URL, value: "http://frontend:8080"}
+            - {name: USERS, value: "10"}
+            - {name: RPS, value: "8"}
+          ports:
+            - {name: http, containerPort: 9100}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: 300m, memory: 128Mi}
