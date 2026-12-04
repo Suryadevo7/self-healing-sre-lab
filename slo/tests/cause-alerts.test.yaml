@@ -1,0 +1,150 @@
+rule_files:
+  - ../rules/cause-alerts.yaml
+evaluation_interval: 10s
+tests:
+  - name: checkout error rate of 10% fires CheckoutErrorRateHigh
+    interval: 10s
+    input_series:
+      - series: 'loadgen_requests_total{step="checkout",code="200"}'
+        values: '0+72x30'
+      - series: 'loadgen_requests_total{step="checkout",code="502"}'
+        values: '0+8x30'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: CheckoutErrorRateHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, team: shop, service: frontend}
+            exp_annotations:
+              summary: "10% of checkouts are failing (1m)"
+              runbook_url: docs/runbooks.md#checkouterrorratehigh
+
+  - name: transport errors (connection refused) count against availability
+    interval: 10s
+    input_series:
+      - series: 'loadgen_requests_total{step="checkout",code="200"}'
+        values: '0+40x30'
+      - series: 'loadgen_requests_total{step="checkout",code="transport"}'
+        values: '0+40x30'
+    promql_expr_test:
+      - expr: checkout:error_ratio:rate1m
+        eval_time: 2m
+        exp_samples:
+          - labels: 'checkout:error_ratio:rate1m'
+            value: 0.5
+
+  - name: 0.2% errors stays quiet
+    interval: 10s
+    input_series:
+      - series: 'loadgen_requests_total{step="checkout",code="200"}'
+        values: '0+998x30'
+      - series: 'loadgen_requests_total{step="checkout",code="500"}'
+        values: '0+2x30'
+      - series: 'loadgen_request_duration_seconds_bucket{step="checkout",le="0.1"}'
+        values: '0+1000x30'
+      - series: 'loadgen_request_duration_seconds_bucket{step="checkout",le="+Inf"}'
+        values: '0+1000x30'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: CheckoutErrorRateHigh
+        exp_alerts: []
+    promql_expr_test:
+      - expr: checkout:slo_healthy:rate1m
+        eval_time: 4m
+        exp_samples:
+          - labels: 'checkout:slo_healthy:rate1m'
+            value: 1
+
+  - name: slow checkouts fire CheckoutLatencyHigh and mark SLO unhealthy
+    interval: 10s
+    input_series:
+      # every request lands between 0.5s and 0.75s
+      - series: 'loadgen_request_duration_seconds_bucket{step="checkout",le="0.4"}'
+        values: '0x30'
+      - series: 'loadgen_request_duration_seconds_bucket{step="checkout",le="0.5"}'
+        values: '0x30'
+      - series: 'loadgen_request_duration_seconds_bucket{step="checkout",le="0.75"}'
+        values: '0+80x30'
+      - series: 'loadgen_request_duration_seconds_bucket{step="checkout",le="+Inf"}'
+        values: '0+80x30'
+      - series: 'loadgen_requests_total{step="checkout",code="200"}'
+        values: '0+80x30'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: CheckoutLatencyHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, team: shop, service: frontend}
+            exp_annotations:
+              summary: "checkout p95 is 737.5ms (target < 400ms)"
+              runbook_url: docs/runbooks.md#checkoutlatencyhigh
+    promql_expr_test:
+      - expr: checkout:slo_healthy:rate1m
+        eval_time: 3m
+        exp_samples:
+          - labels: 'checkout:slo_healthy:rate1m'
+            value: 0
+
+  - name: crashlooping orders pod
+    interval: 10s
+    input_series:
+      - series: 'kube_pod_container_status_waiting_reason{namespace="shop",pod="orders-5d8f7c9b6d-x2k4p",container="orders",reason="CrashLoopBackOff"}'
+        values: '0 0 1 1 1 1 1 1'
+    alert_rule_test:
+      - eval_time: 20s   # pending (for: 10s)
+        alertname: PodCrashLooping
+        exp_alerts: []
+      - eval_time: 60s
+        alertname: PodCrashLooping
+        exp_alerts:
+          - exp_labels: {severity: warning, team: shop, namespace: shop, pod: orders-5d8f7c9b6d-x2k4p, container: orders}
+            exp_annotations:
+              summary: "orders-5d8f7c9b6d-x2k4p (orders) is in CrashLoopBackOff"
+              runbook_url: docs/runbooks.md#podcrashlooping
+
+  - name: frontend CPU at 95% of limit fires CPUSaturation per deployment
+    interval: 10s
+    input_series:
+      - series: 'container_cpu_usage_seconds_total{namespace="shop",pod="frontend-7c9d8f6b5-abcde",container="frontend"}'
+        values: '0+2.85x30'
+      - series: 'kube_pod_container_resource_limits{namespace="shop",pod="frontend-7c9d8f6b5-abcde",container="frontend",resource="cpu"}'
+        values: '0.3x30'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: CPUSaturation
+        exp_alerts:
+          - exp_labels: {severity: warning, team: shop, namespace: shop, deployment: frontend}
+            exp_annotations:
+              summary: "frontend uses 95% of its CPU limit"
+              runbook_url: docs/runbooks.md#cpusaturation
+
+  - name: redis primary down only alerts when cart is impacted
+    interval: 10s
+    input_series:
+      - series: 'up{namespace="shop",redis_instance="a",pod="redis-a-1"}'
+        values: '1 1 0 0 0 0 0 0 0 0'
+      - series: 'cart_redis_errors_total{op="hgetall",pod="cart-1"}'
+        values: '0 0 0 5 10 15 20 25 30 35'
+    alert_rule_test:
+      - eval_time: 20s
+        alertname: RedisPrimaryDown
+        exp_alerts: []
+      - eval_time: 90s
+        alertname: RedisPrimaryDown
+        exp_alerts:
+          - exp_labels: {severity: critical, team: shop, service: redis, redis_instance: a}
+            exp_annotations:
+              summary: "Redis primary (redis-a) is down and cart is failing"
+              runbook_url: docs/runbooks.md#redisprimarydown
+
+  - name: synthetic k6 journey failure
+    interval: 10s
+    input_series:
+      - series: 'k6_checks_rate{testid="checkout-journey"}'
+        values: '1 1 0.6'
+    alert_rule_test:
+      - eval_time: 20s
+        alertname: SyntheticCheckoutJourneyFailing
+        exp_alerts:
+          - exp_labels: {severity: warning, team: shop, service: frontend}
+            exp_annotations:
+              summary: "k6 checkout journey check pass rate is 60%"
+              runbook_url: docs/runbooks.md#syntheticcheckoutjourneyfailing

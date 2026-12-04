@@ -1,0 +1,92 @@
+# Fast SLIs + cause/symptom alerts. Every alert carries team=shop so Alertmanager routes it
+# to the remediator, which picks runbooks by alert name and checks their preconditions.
+groups:
+  - name: checkout-fast-sli
+    interval: 10s
+    rules:
+      - record: checkout:requests:rate1m
+        expr: sum(rate(loadgen_requests_total{step="checkout"}[1m]))
+      - record: checkout:error_ratio:rate1m
+        expr: |
+          (sum(rate(loadgen_requests_total{step="checkout",code=~"5..|transport"}[1m])) or vector(0))
+          / sum(rate(loadgen_requests_total{step="checkout"}[1m]))
+      - record: checkout:latency_p95_seconds:rate1m
+        expr: histogram_quantile(0.95, sum by (le) (rate(loadgen_request_duration_seconds_bucket{step="checkout"}[1m])))
+      - record: checkout:slo_healthy:rate1m
+        # 1 when the last minute met both SLO targets; used for GameDay recovery checks.
+        expr: |
+          (checkout:error_ratio:rate1m <= bool 0.005) * (checkout:latency_p95_seconds:rate1m < bool 0.4)
+      - record: deployment:cpu_usage_over_limit:ratio
+        expr: |
+          sum by (namespace, deployment) (
+            label_replace(rate(container_cpu_usage_seconds_total{namespace="shop",container!="",container!="POD"}[1m]),
+                          "deployment", "$1", "pod", "^(.*)-[a-z0-9]{8,10}-[a-z0-9]{5}$"))
+          /
+          sum by (namespace, deployment) (
+            label_replace(kube_pod_container_resource_limits{namespace="shop",resource="cpu"},
+                          "deployment", "$1", "pod", "^(.*)-[a-z0-9]{8,10}-[a-z0-9]{5}$"))
+
+  - name: shop-cause-alerts
+    interval: 10s
+    rules:
+      - alert: CheckoutErrorRateHigh
+        expr: checkout:error_ratio:rate1m > 0.05 and checkout:requests:rate1m > 0.5
+        for: 30s
+        labels: {severity: warning, team: shop, service: frontend}
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of checkouts are failing (1m)"
+          runbook_url: docs/runbooks.md#checkouterrorratehigh
+
+      - alert: CheckoutLatencyHigh
+        expr: checkout:latency_p95_seconds:rate1m > 0.4 and checkout:requests:rate1m > 0.5
+        for: 30s
+        labels: {severity: warning, team: shop, service: frontend}
+        annotations:
+          summary: "checkout p95 is {{ $value | humanizeDuration }} (target < 400ms)"
+          runbook_url: docs/runbooks.md#checkoutlatencyhigh
+
+      - alert: PodCrashLooping
+        expr: |
+          max by (namespace, pod, container) (
+            kube_pod_container_status_waiting_reason{namespace="shop",reason="CrashLoopBackOff"}
+          ) == 1
+        for: 10s
+        labels: {severity: warning, team: shop}
+        annotations:
+          summary: "{{ $labels.pod }} ({{ $labels.container }}) is in CrashLoopBackOff"
+          runbook_url: docs/runbooks.md#podcrashlooping
+
+      - alert: CPUSaturation
+        expr: deployment:cpu_usage_over_limit:ratio > 0.85
+        for: 30s
+        labels: {severity: warning, team: shop}
+        annotations:
+          summary: "{{ $labels.deployment }} uses {{ $value | humanizePercentage }} of its CPU limit"
+          runbook_url: docs/runbooks.md#cpusaturation
+
+      - alert: RedisPrimaryDown
+        expr: |
+          (max(redis_up{namespace="shop",redis_instance="a"}) == 0
+            or max(up{namespace="shop",redis_instance="a"}) == 0)
+          and on() sum(rate(cart_redis_errors_total[1m])) > 0
+        for: 20s
+        labels: {severity: critical, team: shop, service: redis, redis_instance: a}
+        annotations:
+          summary: "Redis primary (redis-a) is down and cart is failing"
+          runbook_url: docs/runbooks.md#redisprimarydown
+
+      - alert: SyntheticProbeFailing
+        expr: probe_success{team="shop"} == 0
+        for: 45s
+        labels: {severity: warning, team: shop}
+        annotations:
+          summary: "Blackbox probe {{ $labels.instance }} is failing"
+          runbook_url: docs/runbooks.md#syntheticprobefailing
+
+      - alert: SyntheticCheckoutJourneyFailing
+        expr: min(k6_checks_rate{testid="checkout-journey"}) < 1
+        for: 0s
+        labels: {severity: warning, team: shop, service: frontend}
+        annotations:
+          summary: "k6 checkout journey check pass rate is {{ $value | humanizePercentage }}"
+          runbook_url: docs/runbooks.md#syntheticcheckoutjourneyfailing

@@ -1,0 +1,55 @@
+# SLOs for the checkout journey (POST /api/checkout), measured client-side by the user
+# population (loadgen), 28-day window. Rationale: docs/adr/0002-slo-design.md
+# Generated rules: slo/generated/checkout.rules.yaml (make rules). Never edit those by hand.
+version: "prometheus/v1"
+service: "checkout"
+labels:
+  team: shop
+  owner: sre-lab
+slos:
+  - name: "availability"
+    objective: 99.5
+    description: "99.5% of checkout requests succeed (non-5xx) over 28 days."
+    sli:
+      events:
+        error_query: sum(rate(loadgen_requests_total{step="checkout",code=~"5..|transport"}[{{.window}}]))
+        total_query: sum(rate(loadgen_requests_total{step="checkout"}[{{.window}}]))
+    alerting:
+      name: CheckoutAvailabilityBudgetBurn
+      labels:
+        team: shop
+        service: frontend
+        slo: checkout-availability
+      annotations:
+        summary: "Checkout availability is burning error budget too fast"
+        runbook_url: "docs/runbooks.md#checkout-slo-burn"
+      page_alert:
+        labels: {severity: page}
+      ticket_alert:
+        labels: {severity: ticket}
+
+  - name: "latency"
+    objective: 95
+    description: "p95 checkout latency < 400ms, i.e. 95% of checkout requests complete in under 400ms over 28 days."
+    sli:
+      events:
+        error_query: |
+          (
+            sum(rate(loadgen_request_duration_seconds_count{step="checkout"}[{{.window}}]))
+            -
+            sum(rate(loadgen_request_duration_seconds_bucket{step="checkout",le="0.4"}[{{.window}}]))
+          )
+        total_query: sum(rate(loadgen_request_duration_seconds_count{step="checkout"}[{{.window}}]))
+    alerting:
+      name: CheckoutLatencyBudgetBurn
+      labels:
+        team: shop
+        service: frontend
+        slo: checkout-latency
+      annotations:
+        summary: "Checkout latency SLO (p95 < 400ms) is burning error budget too fast"
+        runbook_url: "docs/runbooks.md#checkout-slo-burn"
+      page_alert:
+        labels: {severity: page}
+      ticket_alert:
+        labels: {severity: ticket}

@@ -1,0 +1,86 @@
+# Multi-window multi-burn-rate behaviour of the Sloth-generated 28d SLO alerts.
+rule_files:
+  - ../generated/checkout.rules.yaml
+evaluation_interval: 1m
+tests:
+  - name: sustained 20% errors after a healthy hour pages (fast burn, 5m+1h windows)
+    interval: 1m
+    input_series:
+      - series: 'loadgen_requests_total{step="checkout",code="200"}'
+        values: '0+600x60 36600+480x15'
+      - series: 'loadgen_requests_total{step="checkout",code="502"}'
+        values: '0x60 0+120x15'
+    alert_rule_test:
+      - eval_time: 75m
+        alertname: CheckoutAvailabilityBudgetBurn
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              sloth_severity: page
+              team: shop
+              owner: sre-lab
+              service: frontend
+              slo: checkout-availability
+              sloth_id: checkout-availability
+              sloth_service: checkout
+              sloth_slo: availability
+            exp_annotations:
+              summary: "Checkout availability is burning error budget too fast"
+              runbook_url: docs/runbooks.md#checkout-slo-burn
+              title: "(page) checkout availability SLO error budget burn rate is too fast."
+          - exp_labels:
+              severity: ticket
+              sloth_severity: ticket
+              team: shop
+              owner: sre-lab
+              service: frontend
+              slo: checkout-availability
+              sloth_id: checkout-availability
+              sloth_service: checkout
+              sloth_slo: availability
+            exp_annotations:
+              summary: "Checkout availability is burning error budget too fast"
+              runbook_url: docs/runbooks.md#checkout-slo-burn
+              title: "(ticket) checkout availability SLO error budget burn rate is too fast."
+
+  - name: a 3-minute total outage after 6 healthy hours opens a ticket but does NOT page
+    # 1h window: 5% errors < 13.44x*0.5%; 6h window: 0.8% < 5.6x*0.5%  => no page.
+    # 6h window 0.8% > 0.93x*0.5% and 3d window agrees               => ticket.
+    interval: 1m
+    input_series:
+      - series: 'loadgen_requests_total{step="checkout",code="200"}'
+        values: '0+600x360 216000x3 216000+600x3'
+      - series: 'loadgen_requests_total{step="checkout",code="transport"}'
+        values: '0x360 0+600x3 1800x3'
+    alert_rule_test:
+      - eval_time: 366m
+        alertname: CheckoutAvailabilityBudgetBurn
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+              sloth_severity: ticket
+              team: shop
+              owner: sre-lab
+              service: frontend
+              slo: checkout-availability
+              sloth_id: checkout-availability
+              sloth_service: checkout
+              sloth_slo: availability
+            exp_annotations:
+              summary: "Checkout availability is burning error budget too fast"
+              runbook_url: docs/runbooks.md#checkout-slo-burn
+              title: "(ticket) checkout availability SLO error budget burn rate is too fast."
+
+  - name: error budget remaining is 100% when healthy
+    interval: 1m
+    input_series:
+      - series: 'loadgen_requests_total{step="checkout",code="200"}'
+        values: '0+600x90'
+      - series: 'loadgen_requests_total{step="checkout",code="502"}'
+        values: '0x90'
+    promql_expr_test:
+      - expr: slo:period_error_budget_remaining:ratio{sloth_id="checkout-availability"}
+        eval_time: 90m
+        exp_samples:
+          - labels: 'slo:period_error_budget_remaining:ratio{owner="sre-lab",sloth_id="checkout-availability",sloth_service="checkout",sloth_slo="availability",sloth_window="4w",team="shop"}'
+            value: 1

@@ -6,7 +6,7 @@ ignore: |
   deploy/observability/generated/
   deploy/observability/dashboards/
 rules:
-  line-length: {max: 160, level: warning}
+  line-length: {max: 200, level: warning}
   document-start: disable
   truthy: {check-keys: false}
   comments: {min-spaces-from-content: 1}
