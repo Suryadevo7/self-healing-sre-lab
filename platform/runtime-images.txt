@@ -1,0 +1,5 @@
+# Images created at runtime by operators/controllers (not visible in `helm template`).
+quay.io/prometheus/prometheus:v3.16.0-distroless
+quay.io/prometheus/alertmanager:v0.35.1
+quay.io/prometheus-operator/prometheus-config-reloader:v0.95.2
+rancher/mirrored-pause:3.6

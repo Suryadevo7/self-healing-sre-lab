@@ -1,0 +1,103 @@
+# kube-prometheus-stack tuned for a laptop-sized k3d lab with fast feedback loops.
+fullnameOverride: kps
+
+defaultRules:
+  rules:
+    etcd: false
+    kubeControllerManager: false
+    kubeSchedulerAlerting: false
+    kubeSchedulerRecording: false
+    kubeProxy: false
+kubeEtcd: {enabled: false}
+kubeControllerManager: {enabled: false}
+kubeScheduler: {enabled: false}
+kubeProxy: {enabled: false}
+
+prometheus:
+  ingress:
+    enabled: true
+    hosts: [prometheus.localhost]
+  prometheusSpec:
+    scrapeInterval: 10s
+    evaluationInterval: 10s
+    retention: 3d
+    enableRemoteWriteReceiver: true          # k6 synthetic journeys push here
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    probeSelectorNilUsesHelmValues: false
+    resources:
+      requests: {cpu: 200m, memory: 512Mi}
+      limits: {memory: 1536Mi}
+
+alertmanager:
+  ingress:
+    enabled: true
+    hosts: [alertmanager.localhost]
+  alertmanagerSpec:
+    resources:
+      requests: {cpu: 20m, memory: 64Mi}
+  config:
+    global:
+      resolve_timeout: 2m
+    route:
+      receiver: humans
+      group_by: [alertname, namespace, service]
+      group_wait: 10s
+      group_interval: 30s
+      repeat_interval: 4h
+      routes:
+        - receiver: "null"
+          matchers: ['alertname=~"Watchdog|InfoInhibitor"']
+        # Every lab alert goes to the remediator first; it decides via runbooks.
+        - receiver: remediator
+          matchers: ['team="shop"']
+          group_by: [alertname, namespace, service, deployment, pod, node]
+          group_interval: 30s
+          repeat_interval: 2m
+          continue: true
+        - receiver: humans
+          matchers: ['severity=~"page|critical"']
+    receivers:
+      - name: "null"
+      - name: humans          # wire Slack/PagerDuty here; kept silent in the lab
+      - name: remediator
+        webhook_configs:
+          - url: http://remediator.sre.svc:8080/webhook/alertmanager
+            send_resolved: true
+            max_alerts: 0
+
+grafana:
+  admin:
+    existingSecret: grafana-admin          # created by scripts/lab.sh from .env or a random value
+    userKey: admin-user
+    passwordKey: admin-password
+  ingress:
+    enabled: true
+    hosts: [grafana.localhost]
+  grafana.ini:
+    auth.anonymous: {enabled: true, org_role: Viewer}
+  sidecar:
+    dashboards:
+      enabled: true
+      searchNamespace: ALL
+      label: grafana_dashboard
+  additionalDataSources:
+    - name: Jaeger
+      type: jaeger
+      uid: jaeger
+      url: http://jaeger.monitoring:16686
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+
+kube-state-metrics:
+  resources:
+    requests: {cpu: 20m, memory: 64Mi}
+
+prometheus-node-exporter:
+  resources:
+    requests: {cpu: 10m, memory: 32Mi}
+
+prometheusOperator:
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}

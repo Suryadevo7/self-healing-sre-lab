@@ -1,0 +1,37 @@
+# Synthetic checkout journey every minute; results are remote-written into Prometheus.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: k6-checkout-journey
+spec:
+  schedule: "* * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 55
+      ttlSecondsAfterFinished: 120
+      template:
+        metadata:
+          labels: {app: k6-checkout-journey}
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: k6
+              image: grafana/k6:0.55.0
+              args: ["run", "--quiet", "-o", "experimental-prometheus-rw", "/scripts/checkout.js"]
+              env:
+                - {name: BASE_URL, value: "http://frontend.shop.svc:8080"}
+                - {name: K6_PROMETHEUS_RW_SERVER_URL, value: "http://kps-prometheus.monitoring.svc:9090/api/v1/write"}
+                - {name: K6_PROMETHEUS_RW_TREND_STATS, value: "p(95),max"}
+                - {name: K6_PROMETHEUS_RW_PUSH_INTERVAL, value: "5s"}
+              volumeMounts:
+                - {name: scripts, mountPath: /scripts}
+              resources:
+                requests: {cpu: 20m, memory: 32Mi}
+                limits: {cpu: 300m, memory: 128Mi}
+          volumes:
+            - name: scripts
+              configMap: {name: k6-checkout-journey}

@@ -1,0 +1,37 @@
+# Blackbox synthetic checks (probed every 15s, alerting in slo/rules/cause-alerts.yaml).
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: shop-health
+  labels: {team: shop}
+spec:
+  jobName: blackbox-shop
+  interval: 15s
+  module: http_2xx
+  prober:
+    url: blackbox.monitoring.svc:9115
+  targets:
+    staticConfig:
+      static:
+        - http://frontend.shop.svc:8080/healthz
+        - http://cart.shop.svc:8080/readyz
+        - http://orders.shop.svc:8080/readyz
+        - http://payment.shop.svc:8080/healthz
+      labels: {team: shop}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: shop-catalog
+  labels: {team: shop}
+spec:
+  jobName: blackbox-catalog
+  interval: 15s
+  module: http_products_json
+  prober:
+    url: blackbox.monitoring.svc:9115
+  targets:
+    staticConfig:
+      static:
+        - http://frontend.shop.svc:8080/api/products
+      labels: {team: shop}

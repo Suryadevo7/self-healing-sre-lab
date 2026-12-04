@@ -1,0 +1,21 @@
+# Chaos Mesh on k3s (containerd socket lives under /run/k3s).
+images:
+  registry: ghcr.io
+chaosDaemon:
+  runtime: containerd
+  socketPath: /run/k3s/containerd/containerd.sock
+  resources:
+    requests: {cpu: 25m, memory: 64Mi}
+controllerManager:
+  replicaCount: 1
+  leaderElection: {enabled: false}
+  resources:
+    requests: {cpu: 25m, memory: 64Mi}
+dashboard:
+  securityMode: false          # lab only; never in production
+  ingress:
+    enabled: true
+    hosts:
+      - name: chaos.localhost
+dnsServer:
+  create: true                 # required for DNSChaos
