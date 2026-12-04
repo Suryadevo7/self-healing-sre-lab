@@ -1,0 +1,9 @@
+title = "self-healing-sre-lab gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Lab placeholders that are not secrets"
+regexes = ['''change-me-[a-z]+''']
+paths = ['''\.env\.example$''']

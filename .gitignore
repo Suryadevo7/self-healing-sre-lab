@@ -1,0 +1,25 @@
+# secrets — never commit
+.env
+*.env
+!.env.example
+*.pem
+*.key
+kubeconfig*
+secrets/
+
+# python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.venv/
+*.egg-info/
+.coverage
+htmlcov/
+
+# lab runtime output
+build/
+.bin/
+gameday/results/raw/
+*.log
+.DS_Store
