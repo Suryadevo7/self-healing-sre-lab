@@ -1,0 +1,53 @@
+# Postmortem (draft): {{ inc.title }}
+
+> Generated from incident #{{ inc.id }} by `remediator postmortem`. Everything below the
+> "Root cause" heading is for humans to write; facts above it come from the incident record.
+
+| | |
+|---|---|
+| **Status** | {{ inc.status }} |
+| **Opened** | {{ fmt(inc.opened_at) }} |
+| **Resolved** | {{ fmt(inc.resolved_at) if inc.resolved_at else "still open" }} |
+| **Duration** | {{ duration }} |
+| **Impact minutes** (1m checkout SLI below target) | {{ "%.1f"|format(inc.impact_minutes or 0) }} |
+| **Availability error budget used** | {{ pct(budget.availability) }} of the 28-day budget ({{ budget.bad_requests or 0 }} failed checkouts of {{ budget.requests or 0 }}) |
+| **Latency error budget used** | {{ pct(budget.latency) }} of the 28-day budget ({{ budget.slow_requests or 0 }} checkouts slower than 400 ms) |
+| **First alert** | {{ first_alert }} at {{ clock(inc.opened_at) }} |
+| **Automated actions** | {{ executed|length }} executed, {{ declined }} runbook(s) declined by preconditions |
+
+## Summary
+
+{{ summary }}
+
+## Timeline (UTC)
+
+| Time | T+ | Event |
+|---|---|---|
+{% for e in inc.events -%}
+| {{ clock(e.at) }} | {{ offset(e.at) }} | {{ e.message | replace("|", "\\|") }} |
+{% endfor %}
+## Remediation actions
+
+{% if inc.actions -%}
+| # | Runbook | Target | Status | Approved by | Requested | Executed | Verified | Result |
+|---|---|---|---|---|---|---|---|---|
+{% for a in inc.actions -%}
+| {{ a.id }} | {{ a.runbook }} | `{{ a.target }}` | {{ a.status }} | {{ a.approved_by or "-" }} | {{ clock(a.created_at) }} | {{ clock(a.executed_at) if a.executed_at else "-" }} | {{ clock(a.verified_at) if a.verified_at else "-" }} | {{ (a.result or a.reason or "") | replace("|", "\\|") }} |
+{% endfor %}
+{%- else -%}
+No runbook acted: every candidate runbook's precondition declined (see timeline).
+{%- endif %}
+
+## Root cause
+
+_TODO (humans): what failed, and why the system let it fail._
+
+## What went well / what went badly
+
+- _TODO_
+
+## Action items
+
+| Action | Owner | Ticket |
+|---|---|---|
+| _TODO_ | | |
