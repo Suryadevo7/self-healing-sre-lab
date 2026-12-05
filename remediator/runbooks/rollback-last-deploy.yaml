@@ -1,0 +1,14 @@
+name: rollback-last-deploy
+description: Roll back the latest rollout when the service's error rate spiked right after it.
+action: rollback_deployment
+triggers: [CheckoutErrorRateHigh, CheckoutAvailabilityBudgetBurn]
+risk: high
+max_actions_per_hour: 2
+cooldown_seconds: 600
+params:
+  deployments: [frontend, cart, orders, payment]
+  recent_minutes: 15
+  min_error_ratio: 0.05
+verify:
+  query: checkout:slo_healthy:rate1m
+  timeout_seconds: 600

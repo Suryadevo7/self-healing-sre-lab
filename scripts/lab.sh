@@ -15,6 +15,7 @@ for ns in shop sre monitoring; do
 done
 ensure_secret shop shop-db password "${SHOP_DB_PASSWORD:-$(rand)}"
 ensure_secret sre incidents-db password "${INCIDENTS_DB_PASSWORD:-$(rand)}"
+ensure_secret sre remediator-api token "${APPROVAL_API_TOKEN:-$(rand)}"
 # Optional approval integrations: only created when configured in .env.
 kubectl -n sre create secret generic remediator-integrations \
   --from-literal=SLACK_BOT_TOKEN="${SLACK_BOT_TOKEN:-}" \

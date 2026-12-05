@@ -1,0 +1,81 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: remediator
+spec:
+  replicas: 1          # single writer: guard rails and approvals live in one process
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: remediator}
+  template:
+    metadata:
+      labels: {app: remediator}
+    spec:
+      serviceAccountName: remediator
+      initContainers:
+        - name: wait-for-db
+          image: postgres:16-alpine
+          command: ["sh", "-c", "until pg_isready -h incidents-db -U sre; do sleep 2; done"]
+      containers:
+        - name: remediator
+          image: sre-lab/remediator:1.0.0
+          imagePullPolicy: Never
+          ports:
+            - {name: http, containerPort: 8080}
+          env:
+            - {name: PROMETHEUS_URL, value: "http://kps-prometheus.monitoring.svc:9090"}
+            - {name: TARGET_NAMESPACE, value: shop}
+            - {name: RUNBOOKS_DIR, value: /etc/runbooks}
+            - {name: REMEDIATOR_DRY_RUN, value: "false"}
+            - {name: APPROVAL_TIMEOUT_SECONDS, value: "900"}
+            - name: DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: incidents-db, key: password}}
+            - {name: DATABASE_URL, value: "postgresql://sre:$(DB_PASSWORD)@incidents-db:5432/incidents"}
+            - name: APPROVAL_API_TOKEN
+              valueFrom: {secretKeyRef: {name: remediator-api, key: token}}
+          envFrom:
+            - secretRef: {name: remediator-integrations, optional: true}
+          volumeMounts:
+            - {name: runbooks, mountPath: /etc/runbooks}
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 25m, memory: 96Mi}
+            limits: {cpu: 300m, memory: 256Mi}
+      volumes:
+        - name: runbooks
+          configMap: {name: runbooks}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: remediator
+spec:
+  selector: {app: remediator}
+  ports:
+    - {name: http, port: 8080, targetPort: http}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: remediator
+spec:
+  selector:
+    matchLabels: {app: remediator}
+  podMetricsEndpoints:
+    - {port: http, path: /metrics, interval: 10s}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: remediator
+spec:
+  rules:
+    - host: remediator.localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: {name: remediator, port: {number: 8080}}

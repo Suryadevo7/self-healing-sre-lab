@@ -1,0 +1,15 @@
+name: scale-out-on-saturation
+description: Add replicas to a deployment whose CPU usage is close to its limit.
+action: scale_out
+triggers: [CPUSaturation]
+risk: low
+max_actions_per_hour: 2
+cooldown_seconds: 180
+params:
+  cpu_threshold: 0.85
+  step: 2
+  max_replicas: 6
+  allowed_deployments: [frontend, cart, orders, payment]
+verify:
+  query: checkout:slo_healthy:rate1m
+  timeout_seconds: 600

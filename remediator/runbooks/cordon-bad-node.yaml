@@ -1,0 +1,16 @@
+name: cordon-bad-node
+description: >
+  Cordon a node when the pods on it are slow while the same services are fast on
+  other nodes, then delete the slow pods so they reschedule elsewhere.
+action: cordon_node
+triggers: [CheckoutLatencyHigh, CheckoutLatencyBudgetBurn]
+risk: high
+max_actions_per_hour: 1
+cooldown_seconds: 900
+params:
+  probe_deployments: [cart, orders, payment]
+  slow_rtt_seconds: 0.25
+  protect_control_plane: false   # k3d's server node also runs workloads
+verify:
+  query: checkout:slo_healthy:rate1m
+  timeout_seconds: 600

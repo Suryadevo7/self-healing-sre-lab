@@ -1,0 +1,18 @@
+name: restart-crashlooping-deployment
+description: >
+  Rollout-restart a deployment stuck in CrashLoopBackOff, but only once the
+  dependency that made it crash is reachable again (otherwise it just adds churn).
+action: restart_deployment
+triggers: [PodCrashLooping]
+risk: low
+max_actions_per_hour: 3
+cooldown_seconds: 180
+params:
+  min_restarts: 2
+  never_restart: [postgres, redis-a, redis-b]
+  dependencies:
+    orders: postgres.shop.svc:5432
+    cart: redis.shop.svc:6379
+verify:
+  query: checkout:slo_healthy:rate1m
+  timeout_seconds: 600

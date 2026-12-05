@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Generate SLO rules with Sloth and bundle every rule file into one PrometheusRule CRD.
+# Generate SLO rules (Sloth) and bundle rules, dashboards and runbooks into Kubernetes objects.
 #   scripts/rules.sh          regenerate
 #   scripts/rules.sh --check  fail if committed generated files are stale (used in CI)
 set -euo pipefail
@@ -25,10 +25,15 @@ if [[ ${1:-} == --check ]]; then
     diff -q "$tmp/dashboards.yaml" deploy/observability/generated/dashboards.yaml >/dev/null \
       || { echo "stale: dashboards"; stale=1; }
   fi
-  [[ $stale == 0 ]] && echo "generated rules are up to date"
+  python3 scripts/bundle_runbooks.py remediator/runbooks "$tmp/runbooks.yaml"
+  diff -q "$tmp/runbooks.yaml" deploy/sre/generated/runbooks-configmap.yaml >/dev/null \
+    || { echo "stale: runbooks configmap"; stale=1; }
+  [[ $stale == 0 ]] && echo "generated rules, dashboards and runbooks are up to date"
   exit "$stale"
 fi
 cp "$tmp"/*.rules.yaml "$out_dir/"
 cp "$tmp/prometheus-rules.yaml" "$crd"
 [[ -d $dash_dir ]] && python3 scripts/bundle_dashboards.py "$dash_dir" deploy/observability/generated/dashboards.yaml
+mkdir -p deploy/sre/generated
+python3 scripts/bundle_runbooks.py remediator/runbooks deploy/sre/generated/runbooks-configmap.yaml
 echo "rules regenerated: $(ls "$out_dir") + $crd"

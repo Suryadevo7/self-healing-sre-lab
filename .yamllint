@@ -5,6 +5,7 @@ ignore: |
   slo/generated/
   deploy/observability/generated/
   deploy/observability/dashboards/
+  deploy/sre/generated/
 rules:
   line-length: {max: 200, level: warning}
   document-start: disable
