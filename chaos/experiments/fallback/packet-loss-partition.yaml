@@ -1,0 +1,15 @@
+# Fallback for kernels without sch_netem: 100% loss on PostgreSQL's network
+# (iptables/ipset partition) instead of 70% netem loss.
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata:
+  name: gameday-packet-loss-partition
+  namespace: shop
+spec:
+  action: partition
+  mode: all
+  selector:
+    namespaces: [shop]
+    labelSelectors: {app: postgres}
+  direction: both
+  duration: 150s

@@ -181,3 +181,24 @@ async def test_orders_startup_succeeds_after_transient_failure():
 
     repo = await orders.connect_with_retry("dsn", wait_seconds=5, connect=flaky)
     assert isinstance(repo, MemRepo)
+
+
+def test_fault_hook_disabled_by_default(monkeypatch):
+    monkeypatch.delenv("FAULT_INJECTION_ENABLED", raising=False)
+    with TestClient(cart.create_app(redis_client=fakeredis.aioredis.FakeRedis())) as c:
+        assert c.post("/admin/faults", json={"latency_ms": 300}).status_code in (404, 405)
+
+
+def test_fault_hook_adds_latency_when_enabled(monkeypatch):
+    import time
+
+    monkeypatch.setenv("FAULT_INJECTION_ENABLED", "true")
+    with TestClient(cart.create_app(redis_client=fakeredis.aioredis.FakeRedis())) as c:
+        c.post("/admin/faults", json={"latency_ms": 150, "duration_s": 30})
+        t = time.perf_counter()
+        c.get("/healthz")
+        assert time.perf_counter() - t >= 0.15
+        c.delete("/admin/faults")
+        t = time.perf_counter()
+        c.get("/healthz")
+        assert time.perf_counter() - t < 0.1

@@ -1,0 +1,13 @@
+# Redis primary (redis-a) becomes unavailable for 6 minutes.
+apiVersion: chaos-mesh.org/v1alpha1
+kind: PodChaos
+metadata:
+  name: gameday-redis-down
+  namespace: shop
+spec:
+  action: pod-failure
+  mode: all
+  selector:
+    namespaces: [shop]
+    labelSelectors: {app: redis, redis-instance: a}
+  duration: 6m

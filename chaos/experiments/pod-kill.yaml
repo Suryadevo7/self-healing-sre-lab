@@ -1,0 +1,13 @@
+# Kill every payment pod at once (one-shot). Kubernetes should self-heal; the
+# remediator is expected to find no runbook whose preconditions hold.
+apiVersion: chaos-mesh.org/v1alpha1
+kind: PodChaos
+metadata:
+  name: gameday-pod-kill
+  namespace: shop
+spec:
+  action: pod-kill
+  mode: all
+  selector:
+    namespaces: [shop]
+    labelSelectors: {app: payment}

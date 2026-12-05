@@ -1,0 +1,15 @@
+# frontend can no longer resolve the payment service. No runbook can fix DNS:
+# this experiment measures detection only (and proves the remediator does no harm).
+apiVersion: chaos-mesh.org/v1alpha1
+kind: DNSChaos
+metadata:
+  name: gameday-dns-failure
+  namespace: shop
+spec:
+  action: error
+  mode: all
+  patterns: ["payment", "payment.shop", "payment.shop.svc.cluster.local"]
+  selector:
+    namespaces: [shop]
+    labelSelectors: {app: frontend}
+  duration: 3m

@@ -154,3 +154,48 @@ async def timed_call(service: str, upstream: str, coro: Awaitable):
         return result
     finally:
         UPSTREAM_LATENCY.labels(service, upstream, outcome).observe(time.perf_counter() - start)
+
+
+class FaultState:
+    """Per-process injected faults (lab fallback when the kernel lacks sch_netem)."""
+
+    def __init__(self):
+        self.latency_ms = 0.0
+        self.until = 0.0
+
+    def active_latency(self, now: float) -> float:
+        return self.latency_ms if now < self.until else 0.0
+
+
+def install_fault_hooks(app: FastAPI) -> FaultState | None:
+    """Opt-in (FAULT_INJECTION_ENABLED=true) per-pod latency injection on every response.
+
+    Used by the GameDay runner only on hosts where Chaos Mesh NetworkChaos/HTTPChaos
+    cannot inject (no netem / ebtables). State lives in this process, so a replacement
+    pod scheduled elsewhere is healthy -- the same semantics as a bad-node fault.
+    """
+    if os.getenv("FAULT_INJECTION_ENABLED", "false").lower() != "true":
+        return None
+    faults = FaultState()
+
+    @app.middleware("http")
+    async def inject(request: Request, call_next):
+        delay = faults.active_latency(time.monotonic())
+        response = await call_next(request)
+        if delay and request.url.path != "/admin/faults":
+            await asyncio.sleep(delay / 1000)
+        return response
+
+    @app.post("/admin/faults", include_in_schema=False)
+    async def set_faults(body: dict):
+        faults.latency_ms = float(body.get("latency_ms", 0))
+        faults.until = time.monotonic() + float(body.get("duration_s", 300))
+        logging.getLogger("faults").warning("fault injected", extra={"fields": body})
+        return {"latency_ms": faults.latency_ms, "duration_s": body.get("duration_s", 300)}
+
+    @app.delete("/admin/faults", include_in_schema=False)
+    async def clear_faults():
+        faults.latency_ms, faults.until = 0.0, 0.0
+        return {"cleared": True}
+
+    return faults

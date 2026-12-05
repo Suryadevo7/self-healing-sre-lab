@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from redis import asyncio as aioredis
 from redis.exceptions import RedisError
 
-from .common import instrument, setup_tracing
+from .common import install_fault_hooks, instrument, setup_tracing
 
 log = logging.getLogger("cart")
 REDIS_ERRORS = Counter("cart_redis_errors_total", "Failed Redis operations", ["op"])
@@ -42,6 +42,7 @@ def create_app(redis_client=None) -> FastAPI:
         await state["redis"].aclose()
 
     app = FastAPI(title="cart", lifespan=lifespan)
+    install_fault_hooks(app)
     instrument(app, "cart")
     setup_tracing(app, "cart")
 

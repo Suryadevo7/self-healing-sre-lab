@@ -30,6 +30,7 @@ spec:
             - {name: APP_VERSION, value: "1.0.0"}
             - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://jaeger.monitoring:4318"}
             - {name: REDIS_URL, value: "redis://redis:6379/0"}
+            - {name: FAULT_INJECTION_ENABLED, value: "true"}  # lab only: netem-less GameDay fallback
           resources:
             requests: {cpu: 50m, memory: 96Mi}
             limits: {cpu: 300m, memory: 256Mi}

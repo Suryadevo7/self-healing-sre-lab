@@ -1,0 +1,16 @@
+# Burn CPU inside every frontend pod (within its 300m limit) -> saturation.
+apiVersion: chaos-mesh.org/v1alpha1
+kind: StressChaos
+metadata:
+  name: gameday-cpu-stress
+  namespace: shop
+spec:
+  mode: all
+  selector:
+    namespaces: [shop]
+    labelSelectors: {app: frontend}
+  stressors:
+    cpu:
+      workers: 2
+      load: 100
+  duration: 6m

@@ -1,0 +1,18 @@
+# 70% packet loss on PostgreSQL's egress, i.e. on the orders<->postgres path.
+# orders' DB-coupled liveness probe turns this into restarts and CrashLoopBackOff.
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata:
+  name: gameday-packet-loss
+  namespace: shop
+spec:
+  action: loss
+  mode: all
+  selector:
+    namespaces: [shop]
+    labelSelectors: {app: postgres}
+  loss:
+    loss: "70"
+    correlation: "50"
+  direction: to
+  duration: 150s

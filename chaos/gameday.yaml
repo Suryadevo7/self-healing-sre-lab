@@ -1,0 +1,51 @@
+# GameDay: experiments run one at a time, in this order. For each one the runner
+# asserts: an expected alert fired -> the expected runbook acted (or correctly
+# declined) -> the 1-minute SLI met both SLO targets again within max_minutes.
+defaults:
+  max_minutes: 10          # N: recovery deadline, measured from fault injection
+  steady_seconds: 60       # SLO must be healthy this long before injecting
+  approve_after_seconds: 10  # simulated on-call engineer clicking "Approve"
+
+experiments:
+  - name: pod-kill
+    file: chaos/experiments/pod-kill.yaml
+    fault_seconds: 0
+    expect_alerts: [CheckoutErrorRateHigh, SyntheticProbeFailing, SyntheticCheckoutJourneyFailing]
+    expect_runbook: none     # k8s self-heals; preconditions must all decline
+
+  - name: cart-latency-300ms
+    file: chaos/experiments/cart-latency.yaml
+    target_node_of: cart
+    fault_seconds: 360
+    expect_alerts: [CheckoutLatencyHigh, CheckoutLatencyBudgetBurn]
+    expect_runbook: cordon-bad-node
+
+  - name: packet-loss-orders-postgres
+    file: chaos/experiments/packet-loss-orders-postgres.yaml
+    fault_seconds: 150
+    expect_alerts: [CheckoutErrorRateHigh, PodCrashLooping]
+    expect_runbook: restart-crashlooping-deployment
+
+  - name: cpu-stress-frontend
+    file: chaos/experiments/cpu-stress.yaml
+    fault_seconds: 360
+    expect_alerts: [CPUSaturation, CheckoutLatencyHigh, CheckoutErrorRateHigh]
+    expect_runbook: scale-out-on-saturation
+
+  - name: dns-failure-payment
+    file: chaos/experiments/dns-failure.yaml
+    fault_seconds: 180
+    expect_alerts: [CheckoutErrorRateHigh, SyntheticCheckoutJourneyFailing]
+    expect_runbook: none
+
+  - name: redis-primary-down
+    file: chaos/experiments/redis-down.yaml
+    fault_seconds: 360
+    expect_alerts: [RedisPrimaryDown, CheckoutErrorRateHigh]
+    expect_runbook: failover-redis-to-replica
+
+  - name: bad-deploy-payment
+    patch: {deployment: payment, file: chaos/experiments/bad-deploy.patch.yaml}
+    fault_seconds: 360
+    expect_alerts: [CheckoutErrorRateHigh]
+    expect_runbook: rollback-last-deploy

@@ -1,0 +1,21 @@
+# +300ms on every packet leaving cart pods on one node: a "bad node NIC" scenario.
+# ${TARGET_NODE} is filled in by the GameDay runner with the node hosting cart pods.
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata:
+  name: gameday-cart-latency
+  namespace: shop
+spec:
+  action: delay
+  mode: all
+  selector:
+    namespaces: [shop]
+    labelSelectors: {app: cart}
+    nodeSelectors:
+      kubernetes.io/hostname: "${TARGET_NODE}"
+  delay:
+    latency: 300ms
+    correlation: "100"
+    jitter: 0ms
+  direction: to
+  duration: 6m
