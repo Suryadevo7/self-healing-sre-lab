@@ -53,10 +53,17 @@ def create_app(client: httpx.AsyncClient | None = None, lag_threshold: float | N
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         if state["client"] is None:
-            # Short keep-alive so DNS is re-resolved regularly (keep-alive otherwise masks DNS faults).
+            # kube-proxy balances per *connection*: a keep-alive pool pins this pod to one backend
+            # pod, so a slow pod hurts only the clients that happen to hold a connection to it (seen
+            # in GameDay). The lab default of 0 kept-alive connections balances every request, and
+            # re-resolves DNS each time. Raise DOWNSTREAM_KEEPALIVE to trade that for fewer handshakes.
             state["client"] = httpx.AsyncClient(
                 timeout=httpx.Timeout(2.0, connect=1.0),
-                limits=httpx.Limits(max_connections=100, keepalive_expiry=5.0),
+                limits=httpx.Limits(
+                    max_connections=100,
+                    max_keepalive_connections=int(os.getenv("DOWNSTREAM_KEEPALIVE", "0")),
+                    keepalive_expiry=5.0,
+                ),
             )
         monitor.start()
         yield

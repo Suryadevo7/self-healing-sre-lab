@@ -1,5 +1,5 @@
 # SLOs for the checkout journey (POST /api/checkout), measured client-side by the user
-# population (loadgen), 28-day window. Rationale: docs/adr/0002-slo-design.md
+# population (loadgen), 28-day window. Rationale: docs/adr/0002-slo-client-side-sli.md
 # Generated rules: slo/generated/checkout.rules.yaml (make rules). Never edit those by hand.
 version: "prometheus/v1"
 service: "checkout"
@@ -9,10 +9,10 @@ labels:
 slos:
   - name: "availability"
     objective: 99.5
-    description: "99.5% of checkout requests succeed (non-5xx) over 28 days."
+    description: "99.5% of checkout attempts succeed (2xx) over 28 days; loadgen journeys are well-formed, so any non-2xx is a failure."
     sli:
       events:
-        error_query: sum(rate(loadgen_requests_total{step="checkout",code=~"5..|transport"}[{{.window}}]))
+        error_query: sum(rate(loadgen_requests_total{step="checkout",code!~"2.."}[{{.window}}]))
         total_query: sum(rate(loadgen_requests_total{step="checkout"}[{{.window}}]))
     alerting:
       name: CheckoutAvailabilityBudgetBurn

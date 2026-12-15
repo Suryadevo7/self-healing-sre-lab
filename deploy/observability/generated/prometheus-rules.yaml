@@ -10,7 +10,7 @@ spec:
   - name: sloth-slo-sli-recordings-checkout-availability
     rules:
     - record: slo:sli_error:ratio_rate5m
-      expr: '(sum(rate(loadgen_requests_total{step="checkout",code=~"5..|transport"}[5m])))
+      expr: '(sum(rate(loadgen_requests_total{step="checkout",code!~"2.."}[5m])))
 
         /
 
@@ -25,7 +25,7 @@ spec:
         sloth_window: 5m
         team: shop
     - record: slo:sli_error:ratio_rate30m
-      expr: '(sum(rate(loadgen_requests_total{step="checkout",code=~"5..|transport"}[30m])))
+      expr: '(sum(rate(loadgen_requests_total{step="checkout",code!~"2.."}[30m])))
 
         /
 
@@ -40,7 +40,7 @@ spec:
         sloth_window: 30m
         team: shop
     - record: slo:sli_error:ratio_rate1h
-      expr: '(sum(rate(loadgen_requests_total{step="checkout",code=~"5..|transport"}[1h])))
+      expr: '(sum(rate(loadgen_requests_total{step="checkout",code!~"2.."}[1h])))
 
         /
 
@@ -55,7 +55,7 @@ spec:
         sloth_window: 1h
         team: shop
     - record: slo:sli_error:ratio_rate2h
-      expr: '(sum(rate(loadgen_requests_total{step="checkout",code=~"5..|transport"}[2h])))
+      expr: '(sum(rate(loadgen_requests_total{step="checkout",code!~"2.."}[2h])))
 
         /
 
@@ -70,7 +70,7 @@ spec:
         sloth_window: 2h
         team: shop
     - record: slo:sli_error:ratio_rate6h
-      expr: '(sum(rate(loadgen_requests_total{step="checkout",code=~"5..|transport"}[6h])))
+      expr: '(sum(rate(loadgen_requests_total{step="checkout",code!~"2.."}[6h])))
 
         /
 
@@ -85,7 +85,7 @@ spec:
         sloth_window: 6h
         team: shop
     - record: slo:sli_error:ratio_rate1d
-      expr: '(sum(rate(loadgen_requests_total{step="checkout",code=~"5..|transport"}[1d])))
+      expr: '(sum(rate(loadgen_requests_total{step="checkout",code!~"2.."}[1d])))
 
         /
 
@@ -100,7 +100,7 @@ spec:
         sloth_window: 1d
         team: shop
     - record: slo:sli_error:ratio_rate3d
-      expr: '(sum(rate(loadgen_requests_total{step="checkout",code=~"5..|transport"}[3d])))
+      expr: '(sum(rate(loadgen_requests_total{step="checkout",code!~"2.."}[3d])))
 
         /
 
@@ -434,7 +434,7 @@ spec:
     - record: checkout:requests:rate1m
       expr: sum(rate(loadgen_requests_total{step="checkout"}[1m]))
     - record: checkout:error_ratio:rate1m
-      expr: '(sum(rate(loadgen_requests_total{step="checkout",code=~"5..|transport"}[1m])) or vector(0))
+      expr: '(sum(rate(loadgen_requests_total{step="checkout",code!~"2.."}[1m])) or vector(0))
 
         / sum(rate(loadgen_requests_total{step="checkout"}[1m]))
 

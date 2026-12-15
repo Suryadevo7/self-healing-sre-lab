@@ -8,7 +8,7 @@ groups:
         expr: sum(rate(loadgen_requests_total{step="checkout"}[1m]))
       - record: checkout:error_ratio:rate1m
         expr: |
-          (sum(rate(loadgen_requests_total{step="checkout",code=~"5..|transport"}[1m])) or vector(0))
+          (sum(rate(loadgen_requests_total{step="checkout",code!~"2.."}[1m])) or vector(0))
           / sum(rate(loadgen_requests_total{step="checkout"}[1m]))
       - record: checkout:latency_p95_seconds:rate1m
         expr: histogram_quantile(0.95, sum by (le) (rate(loadgen_request_duration_seconds_bucket{step="checkout"}[1m])))

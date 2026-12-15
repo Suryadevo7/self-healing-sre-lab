@@ -365,9 +365,7 @@ class Engine:
             )
             impact = sum(step for _, v in points if v < 1) / 60
             total = await prom.scalar(f"sum(increase({CHECKOUT}}}[{window}s]))", default=0.0)
-            bad = await prom.scalar(
-                f'sum(increase({CHECKOUT},code=~"5..|transport"}}[{window}s]))', default=0.0
-            )
+            bad = await prom.scalar(f'sum(increase({CHECKOUT},code!~"2.."}}[{window}s]))', default=0.0)
             slow = await prom.scalar(
                 f'sum(increase(loadgen_request_duration_seconds_count{{step="checkout"}}[{window}s])) - '
                 f'sum(increase(loadgen_request_duration_seconds_bucket{{step="checkout",le="0.4"}}[{window}s]))',

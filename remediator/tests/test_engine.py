@@ -147,7 +147,7 @@ async def test_failed_verification_escalates(engine, deps, specs):
 async def test_incident_closes_with_impact_and_budget(engine, deps):
     deps.prom.values = {
         "range": lambda i: 0.0 if i < 8 else 1.0,
-        'code=~"5..|transport"': 300.0,
+        'code!~"2.."': 300.0,
         'le="0.4"': 0.0,
         "increase(loadgen_requests_total": 3000.0,
         "slo_healthy": 1.0,

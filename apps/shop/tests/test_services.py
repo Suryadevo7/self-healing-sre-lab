@@ -202,3 +202,18 @@ def test_fault_hook_adds_latency_when_enabled(monkeypatch):
         t = time.perf_counter()
         c.get("/healthz")
         assert time.perf_counter() - t < 0.1
+
+
+def test_cart_drops_pooled_connections_after_readonly_error():
+    """After a failover/failback our pooled connections may point at a demoted replica."""
+    from unittest.mock import AsyncMock, MagicMock
+
+    from redis.exceptions import ReadOnlyError
+
+    r = MagicMock()
+    r.hset = AsyncMock(side_effect=ReadOnlyError("You can't write against a read only replica."))
+    r.connection_pool.disconnect = AsyncMock()
+    r.aclose = AsyncMock()
+    with TestClient(cart.create_app(redis_client=r)) as c:
+        assert c.post("/cart/u1/items", json={"sku": "a"}).status_code == 503
+    r.connection_pool.disconnect.assert_awaited_once()

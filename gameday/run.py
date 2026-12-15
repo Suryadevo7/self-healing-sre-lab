@@ -81,7 +81,7 @@ class Lab:
 
     # ---- baseline -------------------------------------------------------------------------
     def reset(self) -> None:
-        self.kubectl("-n", NS, "delete", CHAOS_KINDS, "--all", "--wait=true", "--timeout=120s", check=False)
+        self.purge_chaos()
         for p in self.pods("cart"):
             self.pod_exec(
                 p["name"],
@@ -161,6 +161,33 @@ class Lab:
             time.sleep(2)
         return f"{kind}/{name}", False
 
+    def purge_chaos(self, timeout: float = 20) -> None:
+        """Delete every chaos object and make sure nothing is left behind.
+
+        A chaos object whose injection failed (e.g. netem missing) cannot recover either, so its
+        finalizer never clears. Chaos Mesh merges all NetworkChaos on a pod into one
+        PodNetworkChaos, so such a leftover breaks the *next* fault on that pod as well.
+        """
+        self.kubectl("-n", NS, "delete", CHAOS_KINDS, "--all", "--wait=false", check=False)
+
+        def left() -> list[str]:
+            return self.kubectl("-n", NS, "get", CHAOS_KINDS, "-o", "name", check=False).split()
+
+        deadline = time.time() + timeout
+        while time.time() < deadline and left():
+            time.sleep(2)
+        for obj in left():
+            log(f"{obj} is stuck on its finalizer (recovery failed); removing it by force")
+            self.kubectl(
+                "-n", NS, "patch", obj, "--type=merge", "-p", '{"metadata":{"finalizers":null}}', check=False
+            )
+        for obj in self.kubectl("-n", NS, "get", "podnetworkchaos", "-o", "name", check=False).split():
+            # an empty spec makes chaos-daemon remove whatever tc/iptables rules it still holds
+            empty = '{"spec":{"tcs":null,"iptables":null,"ipsets":null}}'
+            self.kubectl("-n", NS, "patch", obj, "--type=merge", "-p", empty, check=False)
+        time.sleep(5)
+        self.kubectl("-n", NS, "delete", "podnetworkchaos", "--all", "--wait=false", check=False)
+
     def inject(self, exp: dict, cfg: dict) -> str:
         if "patch" in exp:
             p = exp["patch"]
@@ -181,7 +208,7 @@ class Lab:
         if injected:
             return f"chaos mesh {obj.split('/')[0]}" + (f" on {node}" if node else "")
         fb = exp.get("fallback")
-        self.kubectl("-n", NS, "delete", obj, "--wait=false", check=False)
+        self.purge_chaos()
         if not fb:
             raise RuntimeError(f"{obj} was not injected and no fallback is defined")
         log(f"{obj} could not inject on this host; using fallback {fb['type']}")
@@ -212,7 +239,7 @@ class Lab:
         raise ValueError(fb["type"])
 
     def remove_fault(self, exp: dict) -> None:
-        self.kubectl("-n", NS, "delete", CHAOS_KINDS, "--all", "--wait=false", check=False)
+        self.purge_chaos()
         if exp.get("fallback", {}).get("type") == "pod-fault-latency":
             for p in self.pods("cart"):
                 self.pod_exec(
@@ -277,7 +304,9 @@ def run_experiment(lab: Lab, exp: dict, cfg: dict) -> dict:
             log(f"{name}: fault removed at T+{t:.0f}s")
         recovered = tl.recovered_at() is not None or (tl.impact_start is None and t > 120)
         settled = t >= (fault_s + 30 if fault_s else 120)
-        if (recovered and settled and tl.alerts) or t > hard_stop:
+        # Negative controls (no alert expected) watch for 5 minutes in case a slow alert still fires.
+        quiet_enough = bool(tl.alerts) or (not exp["expect_alerts"] and t >= 300)
+        if (recovered and settled and quiet_enough) or t > hard_stop:
             break
         time.sleep(5)
     if tl.fault_removed_at is None:
@@ -301,7 +330,7 @@ def run_experiment(lab: Lab, exp: dict, cfg: dict) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--experiment", default="all")
+    ap.add_argument("--experiment", default="all", help="all, a name, or comma-separated names")
     ap.add_argument("--max-minutes", type=float, default=None, help="N: SLO must recover within N minutes")
     ap.add_argument("--plan", default=str(ROOT / "chaos" / "gameday.yaml"))
     args = ap.parse_args(argv)
@@ -309,7 +338,8 @@ def main(argv: list[str] | None = None) -> int:
     cfg = plan["defaults"]
     if args.max_minutes:
         cfg["max_minutes"] = args.max_minutes
-    selected = [e for e in plan["experiments"] if args.experiment in ("all", e["name"])]
+    wanted = set(args.experiment.split(","))
+    selected = [e for e in plan["experiments"] if "all" in wanted or e["name"] in wanted]
     if not selected:
         sys.exit(f"unknown experiment {args.experiment}")
     lab = Lab(os.getenv("LAB_INGRESS", "http://127.0.0.1:8080"))

@@ -42,7 +42,7 @@ Do not keep restarting it.
 
 ## cpusaturation
 
-Container CPU usage is over 85% of its limit. Automated: **scale-out-on-saturation** (+1 replica, max 6, at most 2 per hour).
+Container CPU usage is over 85% of its limit. Automated: **scale-out-on-saturation** (+2 replicas, max 6, at most 2 per hour).
 Afterwards, file a ticket to right-size requests/limits or add an HPA.
 
 ## redisprimarydown

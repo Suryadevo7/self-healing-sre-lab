@@ -84,8 +84,11 @@ def evaluate(
     else:
         remediation_ok = any(a["status"] in ("verified", "executed") for a in mine)
     impacted = tl.impact_start is not None
+    # An empty expect_alerts is a negative control: the fault is one the platform should absorb
+    # (e.g. Kubernetes replacing killed pods) and nobody should be paged for it.
+    alert_check = ("alert_fired", bool(expected_seen)) if expect_alerts else ("no_alert", not tl.alerts)
     checks = {
-        "alert_fired": bool(expected_seen),
+        alert_check[0]: alert_check[1],
         "remediation_as_expected": remediation_ok,
         # No SLO impact at all also counts as "recovered within N minutes".
         "slo_recovered_within_n": (not impacted) or (recovered is not None and recovered <= deadline),

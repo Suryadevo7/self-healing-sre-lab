@@ -80,11 +80,41 @@ def render(latest: dict, postmortems: list[str]) -> str:
     return "\n".join(lines)
 
 
+START, END = "<!-- results:start -->", "<!-- results:end -->"
+
+
+def readme_section(latest: dict) -> str:
+    """Compact MTTD/MTTR table for the README, generated from the same measurements."""
+    rows = [
+        "| Experiment | Fault | First alert | MTTD | Remediation | MTTR | Pass |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for r in (e for e in latest.values() if "error" not in e):
+        acts = [a for a in r["actions"] if a.get("executed_at_s") is not None]
+        fix = ", ".join(f"{a['runbook']} ({a['status']})" for a in acts) or "none (self-healed)"
+        mttr = fmt_seconds(r["mttr_s"]) if r["impact_start_s"] is not None else "no SLO impact"
+        rows.append(
+            f"| {r['name']} | {r['variant']} | {r['first_alert'] or '—'} | {fmt_seconds(r['mttd_s'])} "
+            f"| {fix} | {mttr} | {'✅' if r['passed'] else '❌'} |"
+        )
+    return "\n".join(rows)
+
+
+def update_readme(text: str, section: str) -> str:
+    if START not in text or END not in text:
+        return text
+    head, rest = text.split(START, 1)
+    _, tail = rest.split(END, 1)
+    return f"{head}{START}\n{section}\n{END}{tail}"
+
+
 def main() -> None:
     latest = json.loads((ROOT / "gameday" / "results" / "latest.json").read_text())
     pms = sorted(p.name for p in (ROOT / "docs" / "postmortems").glob("2*.md"))
     (ROOT / "RESULTS.md").write_text(render(latest, pms))
-    print("wrote RESULTS.md")
+    readme = ROOT / "README.md"
+    readme.write_text(update_readme(readme.read_text(), readme_section(latest)))
+    print("wrote RESULTS.md and README.md results table")
 
 
 if __name__ == "__main__":

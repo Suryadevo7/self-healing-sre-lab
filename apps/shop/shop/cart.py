@@ -11,7 +11,7 @@ from fastapi import FastAPI, HTTPException
 from prometheus_client import Counter
 from pydantic import BaseModel, Field
 from redis import asyncio as aioredis
-from redis.exceptions import RedisError
+from redis.exceptions import ReadOnlyError, RedisError
 
 from .common import install_fault_hooks, instrument, setup_tracing
 
@@ -51,6 +51,10 @@ def create_app(redis_client=None) -> FastAPI:
             return await coro
         except (RedisError, OSError) as exc:
             REDIS_ERRORS.labels(op).inc()
+            if isinstance(exc, ReadOnlyError):
+                # Our pooled connections still point at a node that was demoted after a failover or
+                # failback; drop them so the next request reconnects through the `redis` Service.
+                await state["redis"].connection_pool.disconnect()
             log.error("redis operation failed", extra={"fields": {"op": op, "error": str(exc)}})
             raise HTTPException(status_code=503, detail="cart store unavailable") from exc
 

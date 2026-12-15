@@ -66,3 +66,25 @@ def test_table_and_formatting():
     row = results_table([evaluate("exp", "chaos mesh", ["A"], "rb", 10, tl).to_dict()])
     assert "| exp | chaos mesh | A | 42s | rb → rb: verified | 1m 01s | 1m 35s |" in row and "✅" in row
     assert fmt_seconds(None) == "—"
+
+
+def test_update_readme_replaces_only_marked_section():
+    from gameday.report import END, START, update_readme
+
+    text = f"intro\n{START}\nold\n{END}\noutro\n"
+    out = update_readme(text, "| new |")
+    assert out == f"intro\n{START}\n| new |\n{END}\noutro\n"
+    assert update_readme("no markers", "x") == "no markers"
+
+
+def test_negative_control_passes_only_without_alerts():
+    from gameday.core import Timeline, evaluate
+
+    tl = Timeline()
+    tl.record_health(10, False)
+    tl.record_health(60, True)
+    tl.record_health(65, True)
+    r = evaluate("pod-kill", "x", [], "none", 10, tl)
+    assert r.checks["no_alert"] and r.passed
+    tl.saw_alert("CheckoutErrorRateHigh", 40)
+    assert not evaluate("pod-kill", "x", [], "none", 10, tl).passed

@@ -11,8 +11,8 @@ experiments:
   - name: pod-kill
     file: chaos/experiments/pod-kill.yaml
     fault_seconds: 0
-    expect_alerts: [CheckoutErrorRateHigh, SyntheticProbeFailing, SyntheticCheckoutJourneyFailing]
-    expect_runbook: none     # k8s self-heals; preconditions must all decline
+    expect_alerts: []        # negative control: k8s self-heals inside the alerts' `for:` window,
+    expect_runbook: none     # so nobody is paged and no runbook may act
 
   - name: cart-latency-300ms
     file: chaos/experiments/cart-latency.yaml
