@@ -31,8 +31,9 @@ def alert(name, status="firing", **labels):
         "fingerprint": f"{name}-{sorted(labels.items())}",
         "labels": {"alertname": name, "team": "shop", **labels},
         "annotations": {"summary": f"{name} summary"},
-        "startsAt": "2026-12-05T10:00:00.123456789Z",
-        "endsAt": "2026-12-05T10:05:00Z",
+        # relative to now: impact/budget maths depends on the incident's real duration
+        "startsAt": (dt.datetime.now(dt.UTC) - dt.timedelta(minutes=2)).strftime("%Y-%m-%dT%H:%M:%S.%f123Z"),
+        "endsAt": dt.datetime.now(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
 
 
