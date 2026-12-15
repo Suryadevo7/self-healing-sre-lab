@@ -27,7 +27,7 @@ lab: images rules ## Deploy shop, SRE services, SLO rules, dashboards, synthetic
 	@scripts/lab.sh
 
 gameday: ## Run chaos experiments one by one (EXPERIMENT=all|<name>, N_MINUTES=10)
-	$(PYTHON) -m gameday.run --experiment $(EXPERIMENT) --max-minutes $(N_MINUTES)
+	$(PYTHON) -m gameday --experiment $(EXPERIMENT) --max-minutes $(N_MINUTES)
 
 report: ## Render postmortem drafts from incident DB + RESULTS.md from gameday results
 	@scripts/report.sh

@@ -5,6 +5,7 @@ defaults:
   max_minutes: 10          # N: recovery deadline, measured from fault injection
   steady_seconds: 60       # SLO must be healthy this long before injecting
   approve_after_seconds: 10  # simulated on-call engineer clicking "Approve"
+  inject_timeout_seconds: 30 # Chaos Mesh must report AllInjected within this, else use the fallback
 
 experiments:
   - name: pod-kill
@@ -17,18 +18,21 @@ experiments:
     file: chaos/experiments/cart-latency.yaml
     target_node_of: cart
     fault_seconds: 360
+    fallback: {type: pod-fault-latency, app: cart, latency_ms: 300}   # kernel without sch_netem
     expect_alerts: [CheckoutLatencyHigh, CheckoutLatencyBudgetBurn]
     expect_runbook: cordon-bad-node
 
   - name: packet-loss-orders-postgres
     file: chaos/experiments/packet-loss-orders-postgres.yaml
     fault_seconds: 150
+    fallback: {type: chaos, file: chaos/experiments/fallback/packet-loss-partition.yaml}
     expect_alerts: [CheckoutErrorRateHigh, PodCrashLooping]
     expect_runbook: restart-crashlooping-deployment
 
   - name: cpu-stress-frontend
     file: chaos/experiments/cpu-stress.yaml
     fault_seconds: 360
+    fallback: {type: exec-cpu-stress, app: frontend, workers: 2}       # cgroup v1 nested in Docker
     expect_alerts: [CPUSaturation, CheckoutLatencyHigh, CheckoutErrorRateHigh]
     expect_runbook: scale-out-on-saturation
 

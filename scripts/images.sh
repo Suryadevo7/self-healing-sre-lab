@@ -12,3 +12,8 @@ if [[ -f remediator/Dockerfile ]]; then
 fi
 echo ">> importing ${images[*]} into k3d-$CLUSTER"
 k3d image import -c "$CLUSTER" "${images[@]}" >/dev/null
+# Same tag, new content: roll whatever already runs these images.
+if kubectl get ns sre >/dev/null 2>&1; then
+  kubectl -n sre rollout restart deploy/remediator >/dev/null 2>&1 || true
+  kubectl -n shop rollout restart deploy >/dev/null 2>&1 || true
+fi
