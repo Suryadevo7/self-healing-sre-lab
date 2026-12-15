@@ -1,0 +1,44 @@
+# Full stack on k3d inside the runner + a short GameDay. Manual or weekly (takes ~25 min).
+name: e2e-gameday
+on:
+  workflow_dispatch:
+    inputs:
+      experiments:
+        description: "space-separated experiment names (see chaos/gameday.yaml)"
+        default: "redis-primary-down bad-deploy-payment"
+  schedule:
+    - cron: "17 3 * * 1"
+permissions:
+  contents: read
+jobs:
+  gameday:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - name: Cluster + platform
+        run: |
+          make tools && echo "$PWD/.bin" >> "$GITHUB_PATH"
+          PATH="$PWD/.bin:$PATH" make setup
+      - name: Deploy lab
+        run: make lab
+      - name: GameDay
+        env:
+          EXPERIMENTS: ${{ github.event.inputs.experiments || 'redis-primary-down bad-deploy-payment' }}
+        run: |
+          for e in $EXPERIMENTS; do make gameday EXPERIMENT="$e" N_MINUTES=10; done
+      - name: Report
+        if: always()
+        run: make report || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gameday-results
+          path: |
+            gameday/results/latest.json
+            RESULTS.md
+            docs/postmortems/
