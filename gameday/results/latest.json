@@ -1,0 +1,229 @@
+{
+  "pod-kill": {
+    "name": "pod-kill",
+    "variant": "chaos mesh podchaos",
+    "expect_runbook": "none",
+    "max_minutes": 10,
+    "mttd_s": null,
+    "first_alert": null,
+    "expected_alert_s": null,
+    "impact_start_s": 7.338443756103516,
+    "mttr_s": 57.44856381416321,
+    "time_to_action_s": null,
+    "fault_removed_s": null,
+    "actions": [],
+    "alerts": {},
+    "checks": {
+      "no_alert": true,
+      "remediation_as_expected": true,
+      "slo_recovered_within_n": true
+    },
+    "passed": true,
+    "started_at": "2026-12-15T19:40:17.266366+00:00"
+  },
+  "cart-latency-300ms": {
+    "name": "cart-latency-300ms",
+    "variant": "fallback: in-pod +300ms on k3d-sre-lab-agent-1",
+    "expect_runbook": "cordon-bad-node",
+    "max_minutes": 10,
+    "mttd_s": 50.506797075271606,
+    "first_alert": "CheckoutLatencyHigh",
+    "expected_alert_s": 50.506797075271606,
+    "impact_start_s": 15.436625003814697,
+    "mttr_s": 126.66952848434448,
+    "time_to_action_s": 76.55954217910767,
+    "fault_removed_s": 362.1306562423706,
+    "actions": [
+      {
+        "runbook": "cordon-bad-node",
+        "target": "k3d-sre-lab-agent-1",
+        "status": "verified",
+        "approved_by": "gameday-oncall",
+        "executed_at_s": 76.55954217910767
+      }
+    ],
+    "alerts": {
+      "CheckoutLatencyHigh": 50.506797075271606
+    },
+    "checks": {
+      "alert_fired": true,
+      "remediation_as_expected": true,
+      "slo_recovered_within_n": true
+    },
+    "passed": true,
+    "started_at": "2026-12-15T22:49:09.048446+00:00"
+  },
+  "packet-loss-orders-postgres": {
+    "name": "packet-loss-orders-postgres",
+    "variant": "fallback: chaos mesh networkchaos",
+    "expect_runbook": "restart-crashlooping-deployment",
+    "max_minutes": 10,
+    "mttd_s": 22.274332523345947,
+    "first_alert": "SyntheticCheckoutJourneyFailing",
+    "expected_alert_s": 52.33138608932495,
+    "impact_start_s": 17.266546964645386,
+    "mttr_s": 428.4488134384155,
+    "time_to_action_s": 380.0825717449188,
+    "fault_removed_s": 302.7796642780304,
+    "actions": [
+      {
+        "runbook": "restart-crashlooping-deployment",
+        "target": "orders",
+        "status": "verified",
+        "approved_by": "auto (low risk)",
+        "executed_at_s": 380.0825717449188
+      }
+    ],
+    "alerts": {
+      "SyntheticCheckoutJourneyFailing": 22.274332523345947,
+      "CheckoutErrorRateHigh": 52.33138608932495,
+      "CheckoutLatencyHigh": 52.33138608932495,
+      "PodCrashLooping": 72.36872363090515,
+      "SyntheticProbeFailing": 72.36872363090515,
+      "CheckoutAvailabilityBudgetBurn": 82.38844442367554
+    },
+    "checks": {
+      "alert_fired": true,
+      "remediation_as_expected": true,
+      "slo_recovered_within_n": true
+    },
+    "passed": true,
+    "started_at": "2026-12-15T22:57:49.343132+00:00"
+  },
+  "cpu-stress-frontend": {
+    "name": "cpu-stress-frontend",
+    "variant": "fallback: 2 busy loops per frontend container",
+    "expect_runbook": "scale-out-on-saturation",
+    "max_minutes": 10,
+    "mttd_s": 62.43017244338989,
+    "first_alert": "CPUSaturation",
+    "expected_alert_s": 62.43017244338989,
+    "impact_start_s": null,
+    "mttr_s": 0.0,
+    "time_to_action_s": 68.1103982925415,
+    "fault_removed_s": 363.7596125602722,
+    "actions": [
+      {
+        "runbook": "scale-out-on-saturation",
+        "target": "frontend",
+        "status": "verified",
+        "approved_by": "auto (low risk)",
+        "executed_at_s": 68.1103982925415
+      },
+      {
+        "runbook": "scale-out-on-saturation",
+        "target": "frontend",
+        "status": "verified",
+        "approved_by": "auto (low risk)",
+        "executed_at_s": 368.0548071861267
+      }
+    ],
+    "alerts": {
+      "CPUSaturation": 62.43017244338989
+    },
+    "checks": {
+      "alert_fired": true,
+      "remediation_as_expected": true,
+      "slo_recovered_within_n": true
+    },
+    "passed": true,
+    "started_at": "2026-12-15T23:34:51.364239+00:00"
+  },
+  "dns-failure-payment": {
+    "name": "dns-failure-payment",
+    "variant": "chaos mesh dnschaos",
+    "expect_runbook": "none",
+    "max_minutes": 10,
+    "mttd_s": 32.34921956062317,
+    "first_alert": "SyntheticCheckoutJourneyFailing",
+    "expected_alert_s": 32.34921956062317,
+    "impact_start_s": 7.3031394481658936,
+    "mttr_s": 238.22782635688782,
+    "time_to_action_s": null,
+    "fault_removed_s": 182.66277360916138,
+    "actions": [],
+    "alerts": {
+      "SyntheticCheckoutJourneyFailing": 32.34921956062317,
+      "CheckoutErrorRateHigh": 52.38643932342529,
+      "CheckoutLatencyHigh": 62.40266442298889,
+      "CheckoutAvailabilityBudgetBurn": 122.53671932220459
+    },
+    "checks": {
+      "alert_fired": true,
+      "remediation_as_expected": true,
+      "slo_recovered_within_n": true
+    },
+    "passed": true,
+    "started_at": "2026-12-15T20:35:39.837555+00:00"
+  },
+  "redis-primary-down": {
+    "name": "redis-primary-down",
+    "variant": "chaos mesh podchaos",
+    "expect_runbook": "failover-redis-to-replica",
+    "max_minutes": 10,
+    "mttd_s": 42.41804647445679,
+    "first_alert": "RedisPrimaryDown",
+    "expected_alert_s": 42.41804647445679,
+    "impact_start_s": 12.338411331176758,
+    "mttr_s": 122.62751579284668,
+    "time_to_action_s": 62.4971399307251,
+    "fault_removed_s": 363.13301849365234,
+    "actions": [
+      {
+        "runbook": "failover-redis-to-replica",
+        "target": "redis",
+        "status": "verified",
+        "approved_by": "gameday-oncall",
+        "executed_at_s": 62.4971399307251
+      }
+    ],
+    "alerts": {
+      "RedisPrimaryDown": 42.41804647445679,
+      "CheckoutErrorRateHigh": 52.43932914733887,
+      "CheckoutLatencyHigh": 52.43932914733887,
+      "SyntheticCheckoutJourneyFailing": 62.4587767124176,
+      "SyntheticProbeFailing": 72.5137107372284
+    },
+    "checks": {
+      "alert_fired": true,
+      "remediation_as_expected": true,
+      "slo_recovered_within_n": true
+    },
+    "passed": true,
+    "started_at": "2026-12-15T21:08:11.332192+00:00"
+  },
+  "bad-deploy-payment": {
+    "name": "bad-deploy-payment",
+    "variant": "deploy patch (kubectl)",
+    "expect_runbook": "rollback-last-deploy",
+    "max_minutes": 10,
+    "mttd_s": 15.12035584449768,
+    "first_alert": "SyntheticCheckoutJourneyFailing",
+    "expected_alert_s": 55.20834970474243,
+    "impact_start_s": 10.111863851547241,
+    "mttr_s": 140.58384776115417,
+    "time_to_action_s": 75.43722033500671,
+    "fault_removed_s": 361.0712275505066,
+    "actions": [
+      {
+        "runbook": "rollback-last-deploy",
+        "target": "payment",
+        "status": "verified",
+        "approved_by": "gameday-oncall",
+        "executed_at_s": 75.43722033500671
+      }
+    ],
+    "alerts": {
+      "SyntheticCheckoutJourneyFailing": 15.12035584449768,
+      "CheckoutErrorRateHigh": 55.20834970474243,
+      "CheckoutAvailabilityBudgetBurn": 65.22986602783203
+    },
+    "checks": {
+      "alert_fired": true,
+      "remediation_as_expected": true,
+      "slo_recovered_within_n": true
+    },
+    "passed": true,
+    "started_at": "2026-12-15T21:16:55.680839+00:00"
+  }
+}

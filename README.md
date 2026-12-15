@@ -94,14 +94,14 @@ Other targets: `make test` (pytest + `promtool test rules` + freshness check of 
 ## Measured results
 
 <!-- results:start -->
-**7/7 experiments passed** · median MTTD **1m 11s** · median MTTR (SLO restored) **2m 45s**
+**7/7 experiments passed** · median MTTD **37s** · median MTTR (SLO restored) **2m 14s**
 
 | Experiment | Fault | First alert | MTTD | Remediation | MTTR | Pass |
 |---|---|---|---|---|---|---|
 | pod-kill | chaos mesh podchaos | — | — | none (self-healed) | 57s | ✅ |
-| cart-latency-300ms | fallback: in-pod +300ms on k3d-sre-lab-agent-0 | CheckoutLatencyHigh | 1m 53s | cordon-bad-node (verified) | 3m 10s | ✅ |
-| packet-loss-orders-postgres | fallback: chaos mesh networkchaos | CheckoutAvailabilityBudgetBurn | 1m 40s | restart-crashlooping-deployment (executed) | 3m 48s | ✅ |
-| cpu-stress-frontend | fallback: 2 busy loops per frontend container | CPUSaturation | 1m 42s | scale-out-on-saturation (verified) | no SLO impact | ✅ |
+| cart-latency-300ms | fallback: in-pod +300ms on k3d-sre-lab-agent-1 | CheckoutLatencyHigh | 51s | cordon-bad-node (verified) | 2m 07s | ✅ |
+| packet-loss-orders-postgres | fallback: chaos mesh networkchaos | SyntheticCheckoutJourneyFailing | 22s | restart-crashlooping-deployment (verified) | 7m 08s | ✅ |
+| cpu-stress-frontend | fallback: 2 busy loops per frontend container | CPUSaturation | 1m 02s | scale-out-on-saturation (verified), scale-out-on-saturation (verified) | no SLO impact | ✅ |
 | dns-failure-payment | chaos mesh dnschaos | SyntheticCheckoutJourneyFailing | 32s | none (self-healed) | 3m 58s | ✅ |
 | redis-primary-down | chaos mesh podchaos | RedisPrimaryDown | 42s | failover-redis-to-replica (verified) | 2m 03s | ✅ |
 | bad-deploy-payment | deploy patch (kubectl) | SyntheticCheckoutJourneyFailing | 15s | rollback-last-deploy (verified) | 2m 21s | ✅ |
