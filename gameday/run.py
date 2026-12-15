@@ -311,7 +311,14 @@ def run_experiment(lab: Lab, exp: dict, cfg: dict) -> dict:
         time.sleep(5)
     if tl.fault_removed_at is None:
         lab.remove_fault(exp)
-    for a in lab.remediator("GET", "/api/actions", params={"since": started.isoformat()}):
+    # An action that is still "executed" is mid-verification: give the remediator time to finish
+    # (runbook verify timeouts are up to 10 min) so the record holds its final status.
+    settle_deadline = time.time() + 600
+    actions = lab.remediator("GET", "/api/actions", params={"since": started.isoformat()})
+    while any(a["status"] == "executed" for a in actions) and time.time() < settle_deadline:
+        time.sleep(5)
+        actions = lab.remediator("GET", "/api/actions", params={"since": started.isoformat()})
+    for a in actions:
         executed = a.get("executed_at")
         tl.actions.append(
             {
