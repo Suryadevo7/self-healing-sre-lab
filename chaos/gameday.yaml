@@ -4,6 +4,9 @@
 defaults:
   max_minutes: 10          # N: recovery deadline, measured from fault injection
   steady_seconds: 60       # SLO must be healthy this long before injecting
+  # After a severe fault, Sloth's 30m/6h page condition keeps firing for up to ~30 min (budget burned
+  # is budget burned). The next experiment waits for it so incidents and MTTD stay separate.
+  steady_timeout_seconds: 2700
   approve_after_seconds: 10  # simulated on-call engineer clicking "Approve"
   inject_timeout_seconds: 30 # Chaos Mesh must report AllInjected within this, else use the fallback
 

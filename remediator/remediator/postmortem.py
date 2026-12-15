@@ -95,6 +95,13 @@ def write_all(incidents: list[dict], out: Path, only_resolved: bool = True) -> l
     return written
 
 
+def select_since(incidents: list[dict], since: str | None) -> list[dict]:
+    if not since:
+        return incidents
+    cutoff = dt.datetime.fromisoformat(since)
+    return [i for i in incidents if dt.datetime.fromisoformat(str(i["opened_at"])) >= cutoff]
+
+
 def cli(argv: list[str]) -> None:
     ap = argparse.ArgumentParser(prog="remediator postmortem")
     src = ap.add_mutually_exclusive_group(required=True)
@@ -102,6 +109,7 @@ def cli(argv: list[str]) -> None:
     src.add_argument("--api", help="read incidents from the remediator API, e.g. http://127.0.0.1:8080")
     ap.add_argument("--host-header", default=None, help="Host header when going through an ingress")
     ap.add_argument("--out", default="docs/postmortems")
+    ap.add_argument("--since", default=None, help="only incidents opened at/after this ISO-8601 time")
     args = ap.parse_args(argv)
     if args.dsn:
         from .store import PgStore
@@ -114,5 +122,6 @@ def cli(argv: list[str]) -> None:
         headers = {"Host": args.host_header} if args.host_header else {}
         with httpx.Client(base_url=args.api, headers=headers, timeout=30) as c:
             incidents = [c.get(f"/api/incidents/{i['id']}").json() for i in c.get("/api/incidents").json()]
+    incidents = select_since(incidents, args.since)
     for path in write_all(incidents, Path(args.out)):
         print(f"wrote {path}")

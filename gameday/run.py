@@ -268,7 +268,7 @@ def run_experiment(lab: Lab, exp: dict, cfg: dict) -> dict:
     name, max_minutes = exp["name"], exp.get("max_minutes", cfg["max_minutes"])
     log(f"=== {name}: resetting baseline")
     lab.reset()
-    lab.wait_steady(cfg["steady_seconds"])
+    lab.wait_steady(cfg["steady_seconds"], cfg.get("steady_timeout_seconds", 900))
     t0 = time.time()
     started = dt.datetime.now(dt.UTC)
     variant = lab.inject(exp, cfg)

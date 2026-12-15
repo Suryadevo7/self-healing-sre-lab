@@ -92,3 +92,14 @@ def test_render_accepts_api_json_timestamps():
         "events": [{**e, "at": e["at"].isoformat()} for e in inc["events"]],
     }
     assert "Duration** | 4.0 min" in render(inc)
+
+
+def test_select_since_keeps_incidents_opened_at_or_after_cutoff():
+    from remediator.postmortem import select_since
+
+    incs = [
+        {"id": 1, "opened_at": "2026-12-15T18:00:00+00:00"},
+        {"id": 2, "opened_at": "2026-12-15T19:40:00+00:00"},
+    ]
+    assert [i["id"] for i in select_since(incs, "2026-12-15T19:39:00+00:00")] == [2]
+    assert select_since(incs, None) == incs

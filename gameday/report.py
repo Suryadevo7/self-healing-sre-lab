@@ -85,7 +85,14 @@ START, END = "<!-- results:start -->", "<!-- results:end -->"
 
 def readme_section(latest: dict) -> str:
     """Compact MTTD/MTTR table for the README, generated from the same measurements."""
+    done = [e for e in latest.values() if "error" not in e]
+    mttd = [r["mttd_s"] for r in done if r["mttd_s"] is not None]
+    mttr = [r["mttr_s"] for r in done if r["impact_start_s"] is not None and r["mttr_s"] is not None]
     rows = [
+        f"**{sum(r['passed'] for r in done)}/{len(latest)} experiments passed** · median MTTD "
+        f"**{fmt_seconds(statistics.median(mttd)) if mttd else '—'}** · median MTTR (SLO restored) "
+        f"**{fmt_seconds(statistics.median(mttr)) if mttr else '—'}**",
+        "",
         "| Experiment | Fault | First alert | MTTD | Remediation | MTTR | Pass |",
         "|---|---|---|---|---|---|---|",
     ]
