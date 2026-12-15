@@ -34,6 +34,7 @@ class Lab:
     def __init__(self, ingress: str):
         self.http = httpx.Client(base_url=ingress, timeout=15)
         self.token = self._secret("sre", "remediator-api", "token")
+        self.injected_at = 0.0
 
     # ---- kubectl ------------------------------------------------------------------------
     def kubectl(self, *args: str, stdin: str | None = None, check: bool = True) -> str:
@@ -189,6 +190,9 @@ class Lab:
         self.kubectl("-n", NS, "delete", "podnetworkchaos", "--all", "--wait=false", check=False)
 
     def inject(self, exp: dict, cfg: dict) -> str:
+        """Apply the fault; self.injected_at is when the fault that actually took effect was applied
+        (a failed native Chaos Mesh attempt and its cleanup do not count toward MTTD/MTTR)."""
+        self.injected_at = time.time()
         if "patch" in exp:
             p = exp["patch"]
             self.kubectl(
@@ -212,6 +216,7 @@ class Lab:
         if not fb:
             raise RuntimeError(f"{obj} was not injected and no fallback is defined")
         log(f"{obj} could not inject on this host; using fallback {fb['type']}")
+        self.injected_at = time.time()
         if fb["type"] == "chaos":
             obj, ok = self.apply_chaos(fb["file"], node, cfg["inject_timeout_seconds"])
             if not ok:
@@ -269,10 +274,10 @@ def run_experiment(lab: Lab, exp: dict, cfg: dict) -> dict:
     log(f"=== {name}: resetting baseline")
     lab.reset()
     lab.wait_steady(cfg["steady_seconds"], cfg.get("steady_timeout_seconds", 900))
-    t0 = time.time()
-    started = dt.datetime.now(dt.UTC)
     variant = lab.inject(exp, cfg)
-    log(f"{name}: fault injected ({variant})")
+    t0 = lab.injected_at
+    started = dt.datetime.fromtimestamp(t0, dt.UTC)
+    log(f"{name}: fault injected ({variant}) at T0={started:%H:%M:%S}")
     tl = Timeline()
     fault_s = exp["fault_seconds"]
     approved: set[int] = set()

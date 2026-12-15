@@ -15,4 +15,4 @@ spec:
     loss: "70"
     correlation: "50"
   direction: to
-  duration: 150s
+  duration: 300s

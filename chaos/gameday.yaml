@@ -27,7 +27,7 @@ experiments:
 
   - name: packet-loss-orders-postgres
     file: chaos/experiments/packet-loss-orders-postgres.yaml
-    fault_seconds: 150
+    fault_seconds: 300       # long enough for CrashLoopBackOff to back off (the restart's value)
     fallback: {type: chaos, file: chaos/experiments/fallback/packet-loss-partition.yaml}
     expect_alerts: [CheckoutErrorRateHigh, PodCrashLooping]
     expect_runbook: restart-crashlooping-deployment
