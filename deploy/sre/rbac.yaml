@@ -6,37 +6,6 @@ metadata:
   name: remediator
 ---
 apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata:
-  name: remediator
-  namespace: shop
-rules:
-  - apiGroups: [""]
-    resources: [pods]
-    verbs: [get, list, delete]
-  - apiGroups: [""]
-    resources: [services]
-    verbs: [get, patch]
-  - apiGroups: [apps]
-    resources: [deployments]
-    verbs: [get, list, patch, update]
-  - apiGroups: [apps]
-    resources: [deployments/scale]
-    verbs: [get, patch]
-  - apiGroups: [apps]
-    resources: [replicasets]
-    verbs: [get, list]
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: remediator
-  namespace: shop
-roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: remediator}
-subjects:
-  - {kind: ServiceAccount, name: remediator, namespace: sre}
----
-apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
   name: sre-remediator-nodes
