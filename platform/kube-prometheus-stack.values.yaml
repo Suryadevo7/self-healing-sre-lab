@@ -49,9 +49,10 @@ alertmanager:
       routes:
         - receiver: "null"
           matchers: ['alertname=~"Watchdog|InfoInhibitor"']
-        # Every lab alert goes to the remediator first; it decides via runbooks.
+        # Every fast/page lab alert goes to the remediator first; it decides via runbooks.
+        # Slow-burn tickets (6h/3d windows) belong in a human queue, not in automation.
         - receiver: remediator
-          matchers: ['team="shop"']
+          matchers: ['team="shop"', 'severity!="ticket"']
           group_by: [alertname, namespace, service, deployment, pod, node]
           group_interval: 30s
           repeat_interval: 2m

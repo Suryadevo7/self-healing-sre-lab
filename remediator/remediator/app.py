@@ -17,10 +17,17 @@ from .engine import Engine
 
 
 def create_app(
-    engine: Engine, *, approval_token: str = "", slack_signing_secret: str = "", telegram_secret: str = ""
+    engine: Engine,
+    *,
+    approval_token: str = "",
+    slack_signing_secret: str = "",
+    telegram_secret: str = "",
+    reconcile_interval: float = 0,
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI):
+        if reconcile_interval:
+            engine._spawn(engine.reconcile_forever(reconcile_interval))
         yield
         for task in list(engine.tasks):
             task.cancel()
@@ -160,5 +167,6 @@ def main() -> None:  # pragma: no cover - wiring
         approval_token=env("APPROVAL_API_TOKEN", ""),
         slack_signing_secret=env("SLACK_SIGNING_SECRET", ""),
         telegram_secret=env("TELEGRAM_WEBHOOK_SECRET", ""),
+        reconcile_interval=30,
     )
     uvicorn.run(app, host="0.0.0.0", port=int(env("PORT", "8080")), access_log=False)

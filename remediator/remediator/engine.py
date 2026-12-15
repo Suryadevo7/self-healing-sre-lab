@@ -304,8 +304,28 @@ class Engine:
         ACTIONS_TOTAL.labels(spec.name, "verification_failed").inc()
 
     # ---- incident close-out -------------------------------------------------------------
-    async def _close_when_quiet(self, incident_id: int) -> None:
-        await asyncio.sleep(self.close_after)
+    async def reconcile_forever(self, interval: float = 30) -> None:
+        """Safety net for missed 'resolved' webhooks or a restart (in-memory firing sets are lost)."""
+        while True:
+            await asyncio.sleep(interval)
+            try:
+                await self.reconcile()
+            except Exception as exc:
+                log.error("reconcile failed", extra={"fields": {"error": repr(exc)}})
+
+    async def reconcile(self) -> None:
+        incident = self.store.get_open_incident(self.deps.namespace)
+        if incident is None:
+            return
+        firing = await self.deps.prom.query('ALERTS{alertstate="firing",team="shop",severity!="ticket"}')
+        quiet_for = (now() - incident["opened_at"]).total_seconds()
+        if not firing and quiet_for > self.close_after:
+            self.firing[incident["id"]].clear()
+            await self._close_when_quiet(incident["id"], wait=False)
+
+    async def _close_when_quiet(self, incident_id: int, wait: bool = True) -> None:
+        if wait:
+            await asyncio.sleep(self.close_after)
         if self.firing[incident_id]:
             return
         busy = [
@@ -314,7 +334,8 @@ class Engine:
             if a["incident_id"] == incident_id and a["status"] in IN_FLIGHT
         ]
         if busy:
-            self._spawn(self._close_when_quiet(incident_id))
+            if wait:
+                self._spawn(self._close_when_quiet(incident_id))
             return
         incident = self.store.get_incident(incident_id)
         if incident is None or incident["status"] != "open":

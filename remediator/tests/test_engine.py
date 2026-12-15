@@ -289,3 +289,17 @@ async def test_unanswered_approval_expires(engine, deps):
     await engine.handle_alert(alert("RedisPrimaryDown"))
     await engine.drain()
     assert statuses(engine) == [("failover-redis-to-replica", "expired")] and deps.redis.promoted == []
+
+
+async def test_reconcile_closes_orphaned_incident(engine, deps):
+    iid = engine.store.open_incident("shop", "orphan", parse_ts("2026-12-05T09:00:00Z"))
+    deps.prom.values["ALERTS"] = None  # nothing firing
+    await engine.reconcile()
+    assert engine.store.get_incident(iid)["status"] == "resolved"
+
+
+async def test_reconcile_keeps_incident_open_while_alerts_fire(engine, deps):
+    iid = engine.store.open_incident("shop", "busy", parse_ts("2026-12-05T09:00:00Z"))
+    deps.prom.values["ALERTS"] = 1.0
+    await engine.reconcile()
+    assert engine.store.get_incident(iid)["status"] == "open"
